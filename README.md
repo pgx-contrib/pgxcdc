@@ -12,9 +12,10 @@ Logical replication consumer for [pgx v5](https://github.com/jackc/pgx).
 ## Features
 
 - Typed `Insert`, `Update`, `Delete`, and `Truncate` events with `BEGIN` / `COMMIT` framing
-- Replicated rows expose `pgx.CollectableRow` — decode with `pgx.RowTo` / `pgx.RowToStructByName`
-- Slot and publication helpers (`CreateSlot`, `DropSlot`, `CreatePublication`, `DropPublication`)
+- Replicated rows expose `pgx.CollectableRow` — decode with `pgx.RowTo` / `pgx.RowToStructByName` (unchanged TOASTed columns return `ErrUnchangedToast` from `Scan`/`Values` and can be checked with `Row.IsUnchangedToast`)
+- Slot and publication helpers (`CreateSlot`, `DropSlot` with `WithWait`, `CreatePublication`, `DropPublication`)
 - At-least-once delivery — the slot advances only after `HandleCommit` returns nil, so failed transactions replay on restart
+- Functional `Option` API for `Broker` — `WithSlot`, `WithPublication`, `WithStatusInterval`, `WithProtoVersion`, `WithStartLSN`, `WithLogger`, `WithIgnoreUnknownMessages`
 
 ## Installation
 
@@ -88,7 +89,8 @@ func must(err error) { if err != nil { panic(err) } }
 pgxcdc deliberately stays narrow. The following pgoutput features are not handled, and there are no plans to add them:
 
 - Streaming in-progress transactions (`StreamStart` / `StreamStop` / `StreamCommit` / `StreamAbort`)
-- `Origin`, `Type`, and `LogicalDecodingMessage` events
+- `Origin` and `Type` events (silently ignored)
+- `LogicalDecodingMessage` and other unknown message types (return an error and abort `Broker.Run` unless `WithIgnoreUnknownMessages(true)` is set)
 - Physical replication
 
 If you need any of these, drive [pglogrepl](https://github.com/jackc/pglogrepl) directly.
@@ -115,11 +117,11 @@ go tool ginkgo run -r
 
 ```bash
 # Unit tests only (no database required — integration specs skip)
-go tool ginkgo run -r
+go tool ginkgo run -r --race
 
 # With integration tests
 export PGX_DATABASE_URL="postgres://localhost/pgxcdc?sslmode=disable"
-go tool ginkgo run -r
+go tool ginkgo run -r --race
 ```
 
 ## License
